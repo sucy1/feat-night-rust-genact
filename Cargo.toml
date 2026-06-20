@@ -1,0 +1,57 @@
+[package]
+name = "genact"
+description = "A nonsense activity generator"
+version = "1.5.1"
+repository = "https://github.com/svenstaro/genact"
+authors = ["Sven-Hendrik Haase <svenstaro@gmail.com>"]
+license = "MIT"
+readme = "README.md"
+keywords = ["fake", "nonsense", "useless"]
+categories = ["command-line-utilities", "command-line-interface"]
+edition = "2024"
+
+[profile.release]
+lto = true
+opt-level = 'z'
+codegen-units = 1
+
+# We can't set strip = true because of https://github.com/rust-lang/rust/issues/93294
+strip = "debuginfo"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+chrono = { version = "0.4", features = ["clock", "wasmbind"], default-features = false }
+fake = { version = "5.0", features = ["chrono"] }
+colorgrad = { version = "0.8", features = ["preset"] }
+humansize = "2"
+humantime = "2"
+instant = { version = "0.1", features = ["now", "wasm-bindgen"] }
+progress_string = "0.2"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+rand = "0.10"
+rand_distr = "0.6"
+regex = "1.12"
+sha2 = "0.11.0"
+hex = "0.4"
+yansi = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+clap = { version = "4.6", features = ["derive", "cargo", "wrap_help"] }
+clap_complete = "4"
+clap_mangen = "0.3"
+ctrlc = { version = "3.5", features = ["termination"] }
+terminal_size = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+url = "2.5"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Location", "console"] }
+
+# `keepawake` only supports these platforms
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+keepawake = "0.6.0"
