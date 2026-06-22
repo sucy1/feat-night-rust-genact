@@ -33,8 +33,10 @@ pub async fn run(mut appconfig: AppConfig) {
         .map(|path| match custom_scene::CustomScene::new(path.clone()) {
             Ok(scene) => Box::new(scene) as Box<dyn Module + Send + 'static>,
             Err(err) => {
-                eprintln!("错误: {err:#}");
-                eprintln!("提示: 配置文件格式应为 {{\"lines\": [\"downloading {{}}...\", \"compiling {{}}...\"], \"words\": [\"kernel\", \"module\"]}}");
+                eprintln!("Error: {err:#}");
+                eprintln!(
+                    "Hint: expected format {{\"lines\": [\"downloading {{}}...\", \"compiling {{}}...\"], \"words\": [\"kernel\", \"module\"]}}"
+                );
                 std::process::exit(1);
             }
         });

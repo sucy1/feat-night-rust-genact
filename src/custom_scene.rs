@@ -21,21 +21,25 @@ impl CustomSceneConfig {
     pub fn from_file(path: &PathBuf) -> anyhow::Result<Self> {
         let content = std::fs::read_to_string(path).with_context(|| {
             format!(
-                "无法读取自定义场景配置文件 '{}'",
+                "Failed to read custom scene config file '{}'",
                 path.display()
             )
         })?;
-        let config: CustomSceneConfig = serde_json::from_str(&content)
-            .with_context(|| format!("解析自定义场景配置文件 '{}' 时出错", path.display()))?;
+        let config: CustomSceneConfig = serde_json::from_str(&content).with_context(|| {
+            format!(
+                "Failed to parse custom scene config file '{}'",
+                path.display()
+            )
+        })?;
         if config.lines.is_empty() {
             anyhow::bail!(
-                "自定义场景配置文件 '{}' 中的 'lines' 数组不能为空",
+                "'lines' array must not be empty in custom scene config file '{}'",
                 path.display()
             );
         }
         if config.words.is_empty() {
             anyhow::bail!(
-                "自定义场景配置文件 '{}' 中的 'words' 数组不能为空",
+                "'words' array must not be empty in custom scene config file '{}'",
                 path.display()
             );
         }
@@ -135,7 +139,10 @@ mod tests {
         let result = CustomSceneConfig::from_file(&PathBuf::from("/nonexistent/scene.json"));
         assert!(result.is_err());
         let msg = format!("{:#}", result.err().unwrap());
-        assert!(msg.contains("无法读取自定义场景配置文件"), "unexpected msg: {msg}");
+        assert!(
+            msg.contains("Failed to read custom scene config file"),
+            "unexpected msg: {msg}"
+        );
         assert!(msg.contains("/nonexistent/scene.json"), "unexpected msg: {msg}");
     }
 
@@ -145,7 +152,10 @@ mod tests {
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
         let msg = format!("{:#}", result.err().unwrap());
-        assert!(msg.contains("解析自定义场景配置文件"), "unexpected msg: {msg}");
+        assert!(
+            msg.contains("Failed to parse custom scene config file"),
+            "unexpected msg: {msg}"
+        );
     }
 
     #[test]
@@ -154,7 +164,10 @@ mod tests {
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
         let msg = format!("{}", result.err().unwrap());
-        assert!(msg.contains("'lines' 数组不能为空"), "unexpected msg: {msg}");
+        assert!(
+            msg.contains("'lines' array must not be empty"),
+            "unexpected msg: {msg}"
+        );
     }
 
     #[test]
@@ -163,7 +176,10 @@ mod tests {
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
         let msg = format!("{}", result.err().unwrap());
-        assert!(msg.contains("'words' 数组不能为空"), "unexpected msg: {msg}");
+        assert!(
+            msg.contains("'words' array must not be empty"),
+            "unexpected msg: {msg}"
+        );
     }
 
     #[test]
