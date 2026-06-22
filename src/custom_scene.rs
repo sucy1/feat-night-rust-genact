@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use anyhow::Context;
 use async_trait::async_trait;
 use rand::{RngExt, rng};
 use rand::seq::IndexedRandom;
+use regex::Regex;
 use serde::Deserialize;
 
 use crate::args::AppConfig;
@@ -17,13 +19,25 @@ pub struct CustomSceneConfig {
 
 impl CustomSceneConfig {
     pub fn from_file(path: &PathBuf) -> anyhow::Result<Self> {
-        let content = std::fs::read_to_string(path)?;
-        let config: CustomSceneConfig = serde_json::from_str(&content)?;
+        let content = std::fs::read_to_string(path).with_context(|| {
+            format!(
+                "无法读取自定义场景配置文件 '{}'",
+                path.display()
+            )
+        })?;
+        let config: CustomSceneConfig = serde_json::from_str(&content)
+            .with_context(|| format!("解析自定义场景配置文件 '{}' 时出错", path.display()))?;
         if config.lines.is_empty() {
-            anyhow::bail!("'lines' must not be empty in custom scene config");
+            anyhow::bail!(
+                "自定义场景配置文件 '{}' 中的 'lines' 数组不能为空",
+                path.display()
+            );
         }
         if config.words.is_empty() {
-            anyhow::bail!("'words' must not be empty in custom scene config");
+            anyhow::bail!(
+                "自定义场景配置文件 '{}' 中的 'words' 数组不能为空",
+                path.display()
+            );
         }
         Ok(config)
     }
@@ -48,15 +62,19 @@ impl CustomScene {
             .lines
             .choose(&mut rng)
             .unwrap_or(&default_line);
-        let mut result = line_template.clone();
+        let re = Regex::new(r"\{[^}]*\}").unwrap();
         let default_word = "???".to_string();
-        while result.contains("{}") {
+        let mut result = line_template.clone();
+        loop {
+            if !re.is_match(&result) {
+                break;
+            }
             let word = self
                 .config
                 .words
                 .choose(&mut rng)
                 .unwrap_or(&default_word);
-            result = result.replacen("{}", word, 1);
+            result = re.replace(&result, word.as_str()).to_string();
         }
         result
     }
@@ -116,6 +134,9 @@ mod tests {
     fn test_load_missing_file() {
         let result = CustomSceneConfig::from_file(&PathBuf::from("/nonexistent/scene.json"));
         assert!(result.is_err());
+        let msg = format!("{:#}", result.err().unwrap());
+        assert!(msg.contains("无法读取自定义场景配置文件"), "unexpected msg: {msg}");
+        assert!(msg.contains("/nonexistent/scene.json"), "unexpected msg: {msg}");
     }
 
     #[test]
@@ -123,6 +144,8 @@ mod tests {
         let file = write_json_file("not json at all");
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
+        let msg = format!("{:#}", result.err().unwrap());
+        assert!(msg.contains("解析自定义场景配置文件"), "unexpected msg: {msg}");
     }
 
     #[test]
@@ -130,6 +153,8 @@ mod tests {
         let file = write_json_file(r#"{"lines": [], "words": ["kernel"]}"#);
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
+        let msg = format!("{}", result.err().unwrap());
+        assert!(msg.contains("'lines' 数组不能为空"), "unexpected msg: {msg}");
     }
 
     #[test]
@@ -137,6 +162,8 @@ mod tests {
         let file = write_json_file(r#"{"lines": ["downloading {}..."], "words": []}"#);
         let result = CustomSceneConfig::from_file(&file.path().to_path_buf());
         assert!(result.is_err());
+        let msg = format!("{}", result.err().unwrap());
+        assert!(msg.contains("'words' 数组不能为空"), "unexpected msg: {msg}");
     }
 
     #[test]
@@ -151,6 +178,54 @@ mod tests {
         };
         let line = scene.generate_line();
         assert_eq!(line, "downloading kernel...");
+    }
+
+    #[test]
+    fn test_named_placeholder_single() {
+        let config = CustomSceneConfig {
+            lines: vec!["downloading {file}...".to_string()],
+            words: vec!["kernel.tar.gz".to_string()],
+        };
+        let scene = CustomScene {
+            config,
+            path: PathBuf::from("test.json"),
+        };
+        let line = scene.generate_line();
+        assert_eq!(line, "downloading kernel.tar.gz...");
+    }
+
+    #[test]
+    fn test_named_placeholder_multiple() {
+        let config = CustomSceneConfig {
+            lines: vec!["compiling {module} ({file})".to_string()],
+            words: vec!["kernel".to_string(), "main.c".to_string()],
+        };
+        let scene = CustomScene {
+            config,
+            path: PathBuf::from("test.json"),
+        };
+        let line = scene.generate_line();
+        assert!(!line.contains('{'), "unexpected placeholder in: {line}");
+        assert!(line.starts_with("compiling "), "unexpected: {line}");
+    }
+
+    #[test]
+    fn test_mixed_placeholders() {
+        let config = CustomSceneConfig {
+            lines: vec!["{}: installing {pkg} to {} version {ver}".to_string()],
+            words: vec![
+                "info".to_string(),
+                "libssl".to_string(),
+                "/usr/local".to_string(),
+                "1.0".to_string(),
+            ],
+        };
+        let scene = CustomScene {
+            config,
+            path: PathBuf::from("test.json"),
+        };
+        let line = scene.generate_line();
+        assert!(!line.contains('{'), "unexpected placeholder in: {line}");
     }
 
     #[test]

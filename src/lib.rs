@@ -30,11 +30,13 @@ pub async fn run(mut appconfig: AppConfig) {
     let custom_scene: Option<Box<dyn Module + Send + 'static>> = appconfig
         .custom_scene
         .take()
-        .map(|path| {
-            Box::new(
-                custom_scene::CustomScene::new(path)
-                    .expect("Failed to load custom scene config file"),
-            ) as Box<dyn Module + Send + 'static>
+        .map(|path| match custom_scene::CustomScene::new(path.clone()) {
+            Ok(scene) => Box::new(scene) as Box<dyn Module + Send + 'static>,
+            Err(err) => {
+                eprintln!("错误: {err:#}");
+                eprintln!("提示: 配置文件格式应为 {{\"lines\": [\"downloading {{}}...\", \"compiling {{}}...\"], \"words\": [\"kernel\", \"module\"]}}");
+                std::process::exit(1);
+            }
         });
 
     let mut selected_modules: Vec<&Box<dyn Module + Send + 'static>> = appconfig
