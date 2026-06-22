@@ -1,4 +1,5 @@
 pub mod args;
+pub mod custom_scene;
 mod data;
 mod generators;
 mod io;
@@ -22,13 +23,31 @@ pub static INSTANT_PRINT_LINES: LazyLock<AtomicU32> = LazyLock::new(|| AtomicU32
 pub static STARTED_AT: LazyLock<Instant> = LazyLock::new(Instant::now);
 pub static MODULES_RAN: LazyLock<AtomicU32> = LazyLock::new(|| AtomicU32::new(0));
 
-pub async fn run(appconfig: AppConfig) {
+pub async fn run(mut appconfig: AppConfig) {
     let mut rng = rng();
-    let selected_modules: Vec<&Box<dyn Module + Send + 'static>> = appconfig
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let custom_scene: Option<Box<dyn Module + Send + 'static>> = appconfig
+        .custom_scene
+        .take()
+        .map(|path| {
+            Box::new(
+                custom_scene::CustomScene::new(path)
+                    .expect("Failed to load custom scene config file"),
+            ) as Box<dyn Module + Send + 'static>
+        });
+
+    let mut selected_modules: Vec<&Box<dyn Module + Send + 'static>> = appconfig
         .modules
         .iter()
         .map(|m| &ALL_MODULES[m.as_str()])
         .collect();
+
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(ref scene) = custom_scene {
+        selected_modules.push(scene);
+    }
+
     loop {
         let choice = selected_modules.choose(&mut rng).unwrap();
 

@@ -36,6 +36,8 @@ regex = "1.12"
 sha2 = "0.11.0"
 hex = "0.4"
 yansi = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 clap = { version = "4.6", features = ["derive", "cargo", "wrap_help"] }
@@ -55,3 +57,6 @@ web-sys = { version = "0.3", features = ["Window", "Location", "console"] }
 # `keepawake` only supports these platforms
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 keepawake = "0.6.0"
+
+[dev-dependencies]
+tempfile = "3"

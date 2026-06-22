@@ -62,6 +62,10 @@ pub struct AppConfig {
     /// Generate man page
     #[clap(long = "print-manpage")]
     pub print_manpage: bool,
+
+    /// Path to a custom scene JSON config file
+    #[clap(long = "custom-scene", value_name = "FILE")]
+    pub custom_scene: Option<std::path::PathBuf>,
 }
 
 #[cfg(target_arch = "wasm32")]
